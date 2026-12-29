@@ -177,6 +177,12 @@
   .chart-wrap{max-width:640px;margin:0 auto}
   .donut-wrap{max-width:340px;margin:0 auto}
   .chart-cap{font-size:13.5px;color:var(--ink-2);margin-top:10px}
+  .price-chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px}
+  .price-chip{display:inline-flex;align-items:baseline;gap:8px;border:1.5px solid var(--accent);border-radius:14px;padding:10px 18px;background:var(--surface-2);color:var(--ink);cursor:pointer;font:inherit;min-height:52px}
+  .price-chip .pc-tick{font-weight:800;letter-spacing:.04em}
+  .price-chip .pc-price{font-size:22px;font-weight:800}
+  .price-chip .pc-chg{font-size:13.5px;font-weight:700}
+  .price-chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
   .chart-grid .panel{margin-bottom:0}
   .chart-svg{display:block;width:100%;height:auto}
@@ -691,7 +697,7 @@
   /* build version: bump together with version.json on EVERY build and upload
      both files together; the page checks version.json and reloads itself
      when a newer build is live, so no manual refresh is needed */
-  var BUILD_VERSION = '2026.12.28.24';
+  var BUILD_VERSION = '2026.12.30.25';
   /* Yangon/gem features hidden for now (gem money arriving in Singapore);
      set true to restore suggested card, earmark panel/forms, gem card and logs. */
   var SHOW_YANGON_FEATURES = false;
@@ -2467,18 +2473,26 @@
       label:(invCash<0?'⚠ ':'')+tr('inv_cash','Investment cash (waiting to invest)'),
       value:fmt$(invCash)+' · '+(mixTotal?Math.round(invCash/mixTotal*100):0)+'%'});
     setHTML('ch-mix-legend', legendHTML(mixLegend));
-    if(TD.positions.length>1){
-      setHTML('ch-mix-cap', TD.positions.map(function(p){
-        var pr=priceOf(p.ticker);
-        if(!pr || typeof pr.price!=='number') return p.ticker+' —';
-        var c=pr.price-pr.prevClose, cp=pr.prevClose?c/pr.prevClose*100:0;
-        return p.ticker+' '+fmt$(pr.price)+' · <span class="'+(c<0?'down':'up')+' mono">'+fmtSign$(c)+' · '+fmtPct(cp,2)+'</span>';
-      }).join('<br>'));
-    } else if(price!=null) {
-      setHTML('ch-mix-cap', SEL_TICKER+' '+fmt$(price)+' · <span class="'+(chg<0?'down':'up')+' mono">'+fmtSign$(chg)+' · '+fmtPct(chgPct,2)+'</span> · '+tr('q_prev','Prev close')+' '+fmt$(selPrice.prevClose));
-    } else {
-      setHTML('ch-mix-cap', SEL_TICKER+' —');
-    }
+    /* boxed price chip(s) under the ring, one per holding; tap opens
+       that ticker's chart. Arrow + word, never colour alone.
+       Burmese up/down words are DRAFT — user's wording wins. */
+    setHTML('ch-mix-cap', '<div class="price-chips">'+TD.positions.map(function(p){
+      var pr=priceOf(p.ticker);
+      if(!pr || typeof pr.price!=='number')
+        return '<button type="button" class="price-chip" data-pricechip="'+escHtml(p.ticker)+'"><span class="pc-tick">'+escHtml(p.ticker)+'</span><span class="pc-price">—</span></button>';
+      var c=pr.price-pr.prevClose, cp=pr.prevClose?c/pr.prevClose*100:0;
+      var dir=c<0 ? L('▼ down today','▼ ယနေ့ ကျ') : (c>0 ? L('▲ up today','▲ ယနေ့ တက်') : L('■ flat today','■ ယနေ့ မပြောင်း'));
+      return '<button type="button" class="price-chip" data-pricechip="'+escHtml(p.ticker)+'" aria-label="'+escHtml(p.ticker)+' '+fmt$(pr.price)+'">'+
+        '<span class="pc-tick">'+escHtml(p.ticker)+'</span>'+
+        '<span class="pc-price mono">'+fmt$(pr.price)+'</span>'+
+        '<span class="pc-chg '+(c<0?'down':'up')+' mono">'+dir+' '+fmtSign$(c)+' · '+fmtPct(cp,2)+'</span></button>';
+    }).join('')+'</div>');
+    document.querySelectorAll('[data-pricechip]').forEach(function(b){
+      b.addEventListener('click', function(){
+        selectTicker(b.getAttribute('data-pricechip'));
+        show('quotron');
+      });
+    });
 
     /* 2. premium income by month (Options) */
     var months=monthlyNet();
